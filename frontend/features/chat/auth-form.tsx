@@ -16,7 +16,11 @@ export function AuthForm({ onSignIn }: { onSignIn: (user: User) => void }) {
     event.preventDefault();
     if (busy) return;
     const name = username.trim();
+<<<<<<< HEAD
     const validation = validateCredentials(name, password);
+=======
+    const validation = validateCredentials(name, password, mode);
+>>>>>>> origin/feature/message-and-event
     setError(validation);
     if (validation) return;
     setBusy(true);

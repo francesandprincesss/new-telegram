@@ -2,7 +2,10 @@ package auth
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
+	"time"
 
 	chatv1 "github.com/francesandprincesss/new-telegram/gen/chat/v1"
 	"github.com/francesandprincesss/new-telegram/internal/session"
@@ -53,5 +56,34 @@ func TestUnaryInterceptorAddsVerifiedIdentity(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("interceptor error = %v", err)
+	}
+}
+
+func TestStreamInterceptorUsesJWTExpiry(t *testing.T) {
+	manager := NewJWTManager([]byte(strings.Repeat("x", 32)), "test", time.Hour)
+	userID := uuid.New()
+	token, expires, err := manager.Issue(userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token))
+	stream := &authenticatedStream{ctx: ctx}
+	info := &grpc.StreamServerInfo{FullMethod: chatv1.EventService_SubscribeEvents_FullMethodName}
+	var authenticated context.Context
+	err = NewInterceptor(manager).Stream()(nil, stream, info, func(_ any, stream grpc.ServerStream) error {
+		authenticated = stream.Context()
+		if deadline, ok := authenticated.Deadline(); !ok || !deadline.Equal(expires.Truncate(time.Second)) {
+			t.Fatalf("stream deadline = %v, want JWT expiry %v", deadline, expires)
+		}
+		if got, err := session.UserID(authenticated); err != nil || got != userID {
+			t.Fatalf("stream user = %v, error = %v", got, err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(authenticated.Err(), context.Canceled) {
+		t.Fatal("stream context was not released")
 	}
 }

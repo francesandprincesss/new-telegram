@@ -26,6 +26,8 @@ type MarkReadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	DialogId      string                 `protobuf:"bytes,1,opt,name=dialog_id,json=dialogId,proto3" json:"dialog_id,omitempty"`
 	UpToMessageId string                 `protobuf:"bytes,2,opt,name=up_to_message_id,json=upToMessageId,proto3" json:"up_to_message_id,omitempty"`
+	// Exact incoming messages seen by the reader. Supply either this or a cutoff.
+	MessageIds    []string `protobuf:"bytes,3,rep,name=message_ids,json=messageIds,proto3" json:"message_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -72,6 +74,13 @@ func (x *MarkReadRequest) GetUpToMessageId() string {
 		return x.UpToMessageId
 	}
 	return ""
+}
+
+func (x *MarkReadRequest) GetMessageIds() []string {
+	if x != nil {
+		return x.MessageIds
+	}
+	return nil
 }
 
 type MarkReadResponse struct {
@@ -130,10 +139,12 @@ var File_chat_v1_receipt_proto protoreflect.FileDescriptor
 
 const file_chat_v1_receipt_proto_rawDesc = "" +
 	"\n" +
-	"\x15chat/v1/receipt.proto\x12\achat.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"W\n" +
+	"\x15chat/v1/receipt.proto\x12\achat.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"x\n" +
 	"\x0fMarkReadRequest\x12\x1b\n" +
 	"\tdialog_id\x18\x01 \x01(\tR\bdialogId\x12'\n" +
-	"\x10up_to_message_id\x18\x02 \x01(\tR\rupToMessageId\"j\n" +
+	"\x10up_to_message_id\x18\x02 \x01(\tR\rupToMessageId\x12\x1f\n" +
+	"\vmessage_ids\x18\x03 \x03(\tR\n" +
+	"messageIds\"j\n" +
 	"\x10MarkReadResponse\x12!\n" +
 	"\fmarked_count\x18\x01 \x01(\x03R\vmarkedCount\x123\n" +
 	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt2U\n" +

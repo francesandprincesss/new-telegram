@@ -11,8 +11,17 @@
     "test": "node --experimental-strip-types --test 'tests/*.test.ts'",
     "test:integration": "node --experimental-strip-types tests/messenger.integration.ts"
   },
+<<<<<<< HEAD
   "engines": { "node": ">=22.18" },
   "dependencies": {
+=======
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1",
+>>>>>>> origin/feature/message-and-event
     "next": "^16.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

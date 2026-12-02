@@ -14,6 +14,11 @@ type Repository interface {
 		dialogID, readerID, upToMessageID uuid.UUID,
 		readAt time.Time,
 	) (MarkResult, error)
+	MarkMessages(ctx context.Context, dialogID, readerID uuid.UUID, messageIDs []uuid.UUID, readAt time.Time) (MarkResult, error)
+}
+
+type DialogAccess interface {
+	Participants(ctx context.Context, dialogID uuid.UUID) ([2]uuid.UUID, error)
 }
 
 type MessageAccess interface {

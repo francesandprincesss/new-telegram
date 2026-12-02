@@ -13,7 +13,11 @@ type Message struct {
 	SenderID  uuid.UUID
 	Body      string
 	CreatedAt time.Time
+<<<<<<< HEAD
 	ReadAt    *time.Time          `gorm:"->"`
+=======
+	ReadAt    *time.Time
+>>>>>>> origin/feature/message-and-event
 	Reactions []reaction.Reaction `gorm:"-"`
 }
 

@@ -30,6 +30,7 @@ type MessagesRead struct {
 	DialogID      uuid.UUID
 	ReaderID      uuid.UUID
 	UpToMessageID uuid.UUID
+	MessageIDs    []uuid.UUID
 	ReadAt        time.Time
 }
 
