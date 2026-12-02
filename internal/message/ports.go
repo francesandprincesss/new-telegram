@@ -12,6 +12,7 @@ type Repository interface {
 	CreateAndTouchDialog(ctx context.Context, message NewMessage) (Message, error)
 	ListByDialog(ctx context.Context, dialogID uuid.UUID, cursor *Cursor, limit int) ([]Message, error)
 	GetByID(ctx context.Context, messageID uuid.UUID) (Message, error)
+	CountUnread(ctx context.Context, dialogID, userID uuid.UUID) (int64, error)
 }
 
 type DialogAccess interface {

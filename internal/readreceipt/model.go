@@ -15,4 +15,5 @@ type Receipt struct {
 type MarkResult struct {
 	MarkedCount int64
 	ReadAt      time.Time
+	MarkedIDs   []uuid.UUID `gorm:"-"`
 }

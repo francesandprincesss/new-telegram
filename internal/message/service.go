@@ -47,7 +47,7 @@ func (s *Service) SendMessage(ctx context.Context, dialogID, sendlerID uuid.UUID
 		return Message{}, apperror.New(apperror.CodeInvalidArgument, "invalid dialog or sendler")
 	}
 
-	if utf8.RuneCountInString(body) > 4000 || strings.TrimSpace(body) == "" {
+	if !utf8.ValidString(body) || strings.ContainsRune(body, 0) || utf8.RuneCountInString(body) > 4000 || strings.TrimSpace(body) == "" {
 		return Message{}, apperror.New(apperror.CodeInvalidArgument, "invalid message body")
 	}
 
@@ -56,39 +56,36 @@ func (s *Service) SendMessage(ctx context.Context, dialogID, sendlerID uuid.UUID
 	}
 
 	msg := NewMessage{
-		ID: uuid.New(),
-		DialogID: dialogID,
-		SenderID: sendlerID,
-		Body: body,
+		ID:        uuid.New(),
+		DialogID:  dialogID,
+		SenderID:  sendlerID,
+		Body:      body,
 		CreatedAt: time.Now().UTC(),
 	}
 
-	msgData, err := s.dialogs.Participants(ctx, msg.DialogID); if err != nil {
+	msgData, err := s.dialogs.Participants(ctx, msg.DialogID)
+	if err != nil {
 		return Message{}, apperror.Wrap(apperror.CodeInternal, "cannot have participant dialog", err)
 	}
 
-	newMsg, err := s.repository.CreateAndTouchDialog(ctx, msg); if err != nil {
+	newMsg, err := s.repository.CreateAndTouchDialog(ctx, msg)
+	if err != nil {
 		return Message{}, apperror.Wrap(apperror.CodeInternal, "invalid create message", err)
 	}
 
 	evt := event.Event{
-		ID: uuid.New(),
+		ID:         uuid.New(),
 		OccurredAt: time.Now().UTC(),
 		Payload: event.MessageCreated{
 			MessageID: newMsg.ID,
-			DialogID: newMsg.DialogID,
-			SenderID: newMsg.SenderID,
-			Body: newMsg.Body,
+			DialogID:  newMsg.DialogID,
+			SenderID:  newMsg.SenderID,
+			Body:      newMsg.Body,
 			CreatedAt: newMsg.CreatedAt,
 		},
 	}
 
-	reciverID := msgData[0]
-	if reciverID == sendlerID {
-		reciverID = msgData[1]
-	}
-
-	s.events.PublishTo([]uuid.UUID{reciverID}, evt)
+	s.events.PublishTo(msgData[:], evt)
 
 	return newMsg, nil
 }
@@ -110,9 +107,28 @@ func (s *Service) ListMessages(ctx context.Context, userID, dialogID uuid.UUID, 
 		return nil, err
 	}
 
-	messages, err := s.repository.ListByDialog(ctx, dialogID, cursor, limit+1); if err != nil {
+	messages, err := s.repository.ListByDialog(ctx, dialogID, cursor, limit+1)
+	if err != nil {
 		return nil, apperror.Wrap(apperror.CodeInternal, "invalid get messages", err)
 	}
 
 	return messages, nil
+}
+
+func (s *Service) DialogSummary(ctx context.Context, userID, dialogID uuid.UUID) (*Message, int64, error) {
+	if err := s.dialogs.EnsureParticipant(ctx, dialogID, userID); err != nil {
+		return nil, 0, err
+	}
+	messages, err := s.repository.ListByDialog(ctx, dialogID, nil, 1)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(messages) == 0 {
+		return nil, 0, nil
+	}
+	count, err := s.repository.CountUnread(ctx, dialogID, userID)
+	if err != nil {
+		return nil, 0, err
+	}
+	return &messages[0], count, nil
 }

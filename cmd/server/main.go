@@ -17,6 +17,8 @@ import (
 	"github.com/francesandprincesss/new-telegram/internal/event"
 	"github.com/francesandprincesss/new-telegram/internal/message"
 	"github.com/francesandprincesss/new-telegram/internal/presence"
+	"github.com/francesandprincesss/new-telegram/internal/reaction"
+	"github.com/francesandprincesss/new-telegram/internal/readreceipt"
 	"github.com/francesandprincesss/new-telegram/internal/user"
 	"google.golang.org/grpc"
 )
@@ -50,8 +52,10 @@ func run() error {
 	chatService := chat.NewService(chatRepo, userService)
 	messageRepo := message.NewRepo(db)
 	messageService := message.NewService(messageRepo, chatService, hub)
+	receiptService := readreceipt.NewService(readreceipt.NewRepository(db), messageService, chatService, hub)
+	reactionService := reaction.NewService(reaction.NewRepository(db), messageService, hub)
 	jwtManager := auth.NewJWTManager(cfg.JWT.Secret, cfg.JWT.Issuer, cfg.JWT.TTL)
-	authService := auth.NewService(auth.NewRepository(db), auth.NewBcryptHasher(0), jwtManager)
+	authService := auth.NewService(auth.NewRepository(db), auth.NewPasswordHasher(), jwtManager)
 	authInterceptor := auth.NewInterceptor(jwtManager)
 
 	server := grpc.NewServer(grpc.UnaryInterceptor(authInterceptor.Unary()), grpc.StreamInterceptor(authInterceptor.Stream()))
@@ -59,8 +63,10 @@ func run() error {
 	chatv1.RegisterUserServiceServer(server, user.NewHandler(userService))
 	chatv1.RegisterPresenceServiceServer(server, presence.NewHandler(presenceService))
 	chatv1.RegisterEventServiceServer(server, event.NewHandler(hub, presenceManager))
-	chatv1.RegisterChatServiceServer(server, chat.NewHandler(chatService))
+	chatv1.RegisterChatServiceServer(server, chat.NewHandler(chatService, userService, messageService))
 	chatv1.RegisterMessageServiceServer(server, message.NewHandler(messageService))
+	chatv1.RegisterReadReceiptServiceServer(server, readreceipt.NewHandler(receiptService))
+	chatv1.RegisterReactionServiceServer(server, reaction.NewHandler(reactionService))
 
 	listener, err := net.Listen("tcp", cfg.GRPCAddress)
 	if err != nil {

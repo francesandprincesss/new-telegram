@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/francesandprincesss/new-telegram/internal/apperror"
 	"github.com/google/uuid"
 
 	"gorm.io/gorm"
@@ -14,7 +15,7 @@ import (
 )
 
 type Repo struct {
-	db	*gorm.DB
+	db *gorm.DB
 }
 
 func NewRepo(db *gorm.DB) *Repo {
@@ -22,21 +23,15 @@ func NewRepo(db *gorm.DB) *Repo {
 }
 
 // наличие пользователя в диалоге
-func (r *Repo) EnsureParticipant(ctx context.Context, chatID, userID uuid.UUID) (error) {
-	var newDialog Dialog
-
-	if err := r.db.WithContext(ctx).Model(&Dialog{}).Where("id = ?", chatID).Take(&newDialog).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return fmt.Errorf("record not found")
-		}
-		return fmt.Errorf("find dialog: %w", err)
+func (r *Repo) EnsureParticipant(ctx context.Context, chatID, userID uuid.UUID) error {
+	users, err := r.Participants(ctx, chatID)
+	if err != nil {
+		return err
 	}
-	
-	if (newDialog.UserHighID == userID) || (newDialog.UserLowID == userID) {
-		return nil
+	if users[0] != userID && users[1] != userID {
+		return apperror.New(apperror.CodeForbidden, "dialog access denied")
 	}
-
-	return fmt.Errorf("user not in dialog")
+	return nil
 }
 
 func (r *Repo) CreateOrGetDirect(ctx context.Context, firstUserID, secondUserID uuid.UUID) (Dialog, error) {
@@ -50,10 +45,10 @@ func (r *Repo) CreateOrGetDirect(ctx context.Context, firstUserID, secondUserID 
 	if err := r.db.WithContext(ctx).Model(&Dialog{}).Where("user_low_id = ? AND user_high_id = ?", lowID, highID).Take(&chat).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			newDialog := &Dialog{
-			ID: uuid.New(),
-			UserLowID: lowID,
-			UserHighID: highID,
-			CreatedAt: time.Now(),
+				ID:         uuid.New(),
+				UserLowID:  lowID,
+				UserHighID: highID,
+				CreatedAt:  time.Now(),
 			}
 
 			if err := r.db.WithContext(ctx).Clauses(clause.OnConflict{
@@ -71,7 +66,7 @@ func (r *Repo) CreateOrGetDirect(ctx context.Context, firstUserID, secondUserID 
 			}
 
 			return chat2, nil
-			
+
 		} else {
 			return Dialog{}, fmt.Errorf("ivalid find rows on database")
 		}
@@ -101,7 +96,7 @@ func (r *Repo) PeerIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, erro
 	var dataID []uuid.UUID
 	var newDataID []uuid.UUID
 
-	if err := r.db.WithContext(ctx).Model(&Dialog{}).Where("user_high_id = ?", userID).Pluck("user_low_id" ,&dataID).Error; err != nil {
+	if err := r.db.WithContext(ctx).Model(&Dialog{}).Where("user_high_id = ?", userID).Pluck("user_low_id", &dataID).Error; err != nil {
 		return nil, fmt.Errorf("internal server error: %w", err)
 	}
 
@@ -121,9 +116,9 @@ func (r *Repo) Participants(ctx context.Context, dialogID uuid.UUID) ([2]uuid.UU
 
 	if err := r.db.WithContext(ctx).Model(&Dialog{}).Select("user_high_id, user_low_id").Where("id = ?", dialogID).Take(&chat).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return [2]uuid.UUID{}, fmt.Errorf("dialog is not found")
+			return [2]uuid.UUID{}, apperror.New(apperror.CodeNotFound, "dialog not found")
 		}
-		return [2]uuid.UUID{}, fmt.Errorf("found: %w", err)
+		return [2]uuid.UUID{}, apperror.Wrap(apperror.CodeInternal, "could not load dialog", err)
 	}
 
 	dialogRepo[0] = chat.UserHighID

@@ -13,6 +13,8 @@ service ReadReceiptService {
 message MarkReadRequest {
   string dialog_id = 1;
   string up_to_message_id = 2;
+  // Exact incoming messages seen by the reader. Supply either this or a cutoff.
+  repeated string message_ids = 3;
 }
 
 message MarkReadResponse {

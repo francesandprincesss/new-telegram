@@ -8,6 +8,7 @@ import (
 
 	"github.com/francesandprincesss/new-telegram/internal/apperror"
 	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type repositoryStub struct {
@@ -55,6 +56,21 @@ func TestServiceRegisterNormalizesUsername(t *testing.T) {
 	}
 	if result.Token != "token" || result.UserID == uuid.Nil {
 		t.Fatalf("unexpected result: %+v", result)
+	}
+}
+
+func TestServiceLogsInWithShortLegacyUnicodePassword(t *testing.T) {
+	password := "парó"
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	userID := uuid.New()
+	repository := &repositoryStub{credentials: Credentials{UserID: userID, PasswordHash: string(hash)}}
+	service := NewService(repository, NewPasswordHasher(), tokenStub{})
+	result, err := service.Login(context.Background(), "Alice_1", password)
+	if err != nil || result.UserID != userID {
+		t.Fatalf("Login() user = %v, error = %v", result.UserID, err)
 	}
 }
 

@@ -43,7 +43,7 @@ func (h *Handler) GetUser(ctx context.Context, request *chatv1.GetUserRequest) (
 	if err != nil {
 		return nil, grpcutil.Error(err)
 	}
-	return toSummary(result), nil
+	return SummaryToProto(result), nil
 }
 
 func (h *Handler) FindUser(ctx context.Context, request *chatv1.FindUserRequest) (*chatv1.UserSummary, error) {
@@ -54,7 +54,7 @@ func (h *Handler) FindUser(ctx context.Context, request *chatv1.FindUserRequest)
 	if err != nil {
 		return nil, grpcutil.Error(err)
 	}
-	return toSummary(result), nil
+	return SummaryToProto(result), nil
 }
 
 func (h *Handler) FindByUsername(ctx context.Context, request *chatv1.FindByUsernameRequest) (*chatv1.UserSummary, error) {
@@ -68,7 +68,7 @@ func toUser(result User) *chatv1.User {
 	return &chatv1.User{Id: result.ID.String(), Username: result.Username, Status: protoStatus(result.ManualStatus), LastSeenAt: timestamp(result.LastSeenAt), CreatedAt: timestamppb.New(result.CreatedAt)}
 }
 
-func toSummary(result User) *chatv1.UserSummary {
+func SummaryToProto(result User) *chatv1.UserSummary {
 	return &chatv1.UserSummary{Id: result.ID.String(), Username: result.Username, Status: protoStatus(result.ManualStatus), LastSeenAt: timestamp(result.LastSeenAt)}
 }
 

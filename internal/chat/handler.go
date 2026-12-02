@@ -4,8 +4,10 @@ import (
 	"context"
 
 	chatv1 "github.com/francesandprincesss/new-telegram/gen/chat/v1"
-	"github.com/francesandprincesss/new-telegram/internal/apperror"
+	"github.com/francesandprincesss/new-telegram/internal/grpcutil"
+	"github.com/francesandprincesss/new-telegram/internal/message"
 	"github.com/francesandprincesss/new-telegram/internal/session"
+	"github.com/francesandprincesss/new-telegram/internal/user"
 	"github.com/google/uuid"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -15,12 +17,14 @@ import (
 
 type Handler struct {
 	chatv1.UnimplementedChatServiceServer
-	service *Service
+	service  *Service
+	users    *user.Service
+	messages *message.Service
 }
 
-func NewHandler(service *Service) *Handler {
+func NewHandler(service *Service, users *user.Service, messages *message.Service) *Handler {
 	return &Handler{
-		service: service,
+		service: service, users: users, messages: messages,
 	}
 }
 
@@ -28,64 +32,31 @@ func (h *Handler) Register(server *grpc.Server) {
 	chatv1.RegisterChatServiceServer(server, h)
 }
 
-func toGRPCError(err error) error {
-	if err == nil {
-		return nil
-	}
-
-	code := apperror.CodeOf(err)
-	
-	switch code {
-    case apperror.CodeInvalidArgument:
-        return status.Error(codes.InvalidArgument, err.Error())
-
-    case apperror.CodeNotFound:
-        return status.Error(codes.NotFound, err.Error())
-
-    case apperror.CodeForbidden:
-        return status.Error(codes.PermissionDenied, err.Error())
-
-    case apperror.CodeUnauthenticated:
-        return status.Error(codes.Unauthenticated, err.Error())
-
-    case apperror.CodeConflict:
-        return status.Error(codes.AlreadyExists, err.Error())
-
-    default:
-        return status.Error(codes.Internal, "internal server error")
-    }
-}
-
 func (h *Handler) CreateDirectDialog(ctx context.Context, req *chatv1.CreateDirectDialogRequest) (*chatv1.Dialog, error) {
-	userID, err := session.UserID(ctx); if err != nil {
+	userID, err := session.UserID(ctx)
+	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, "authentication requaired")
 	}
 
-	otherUserID, err := uuid.Parse(req.GetOtherUserId()); if err != nil {
+	otherUserID, err := uuid.Parse(req.GetOtherUserId())
+	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, "invalid other_user_id")
 	}
 
-	dialog, err := h.service.CreateDirectDialog(ctx, userID, otherUserID); if err != nil {
-		return nil, toGRPCError(err)
+	dialog, err := h.service.CreateDirectDialog(ctx, userID, otherUserID)
+	if err != nil {
+		return nil, grpcutil.Error(err)
 	}
 
-	response := &chatv1.Dialog{
-		Id:						dialog.ID.String(),
-		LastMessage: 	nil,
-		UnreadCount: 	0,
-		CreatedAt: 		timestamppb.New(dialog.CreatedAt),
-		UpdatedAt: 		timestamppb.New(dialog.UpdatedAt),
-	}
-
-	return response, nil
-
+	return h.dialogResult(ctx, userID, dialog)
 }
 
 func (h *Handler) ListDialogs(
 	ctx context.Context, req *chatv1.ListDialogsRequest,
 ) (*chatv1.ListDialogsResponse, error) {
 
-	userID, err := session.UserID(ctx); if err != nil {
+	userID, err := session.UserID(ctx)
+	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, "authentification requaired")
 	}
 
@@ -105,12 +76,14 @@ func (h *Handler) ListDialogs(
 
 	token := req.GetPageToken()
 
-	cursor, err := decodePageToken(token); if err != nil {
+	cursor, err := decodePageToken(token)
+	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, "invalid page token")
 	}
 
-	dialogs, err := h.service.ListDialogs(ctx, userID, cursor, limit); if err != nil {
-		return nil, toGRPCError(err)
+	dialogs, err := h.service.ListDialogs(ctx, userID, cursor, limit)
+	if err != nil {
+		return nil, grpcutil.Error(err)
 	}
 
 	hasNext := len(dialogs) > limit
@@ -122,31 +95,32 @@ func (h *Handler) ListDialogs(
 	pbDialogs := make([]*chatv1.Dialog, 0, len(dialogs))
 
 	for _, dialog := range dialogs {
-		pbDialogs = append(pbDialogs, &chatv1.Dialog{
-			Id: dialog.ID.String(),
-			CreatedAt: timestamppb.New(dialog.CreatedAt),
-			UpdatedAt: timestamppb.New(dialog.UpdatedAt),
-		})
+		result, err := h.dialogResult(ctx, userID, dialog)
+		if err != nil {
+			return nil, err
+		}
+		pbDialogs = append(pbDialogs, result)
 	}
 
 	if hasNext {
 		lastDialog := dialogs[len(dialogs)-1]
 
 		nextToken, err := encodePageToken(&Cursor{
-			UpdatedAt:  lastDialog.UpdatedAt,
-			ID: 				lastDialog.ID,
-		}); if err != nil {
+			UpdatedAt: lastDialog.UpdatedAt,
+			ID:        lastDialog.ID,
+		})
+		if err != nil {
 			return nil, status.Error(codes.Internal, "failed to encode page token")
 		}
 
 		response := &chatv1.ListDialogsResponse{
-		Dialogs: pbDialogs,
-		PageInfo: &chatv1.PageInfo{
-			NextPageToken: nextToken,
-		},
-	}
+			Dialogs: pbDialogs,
+			PageInfo: &chatv1.PageInfo{
+				NextPageToken: nextToken,
+			},
+		}
 
-	return response, nil
+		return response, nil
 
 	}
 
@@ -158,4 +132,27 @@ func (h *Handler) ListDialogs(
 	}
 
 	return response, nil
+}
+
+func (h *Handler) dialogResult(ctx context.Context, userID uuid.UUID, dialog Dialog) (*chatv1.Dialog, error) {
+	peerID := dialog.UserHighID
+	if peerID == userID {
+		peerID = dialog.UserLowID
+	}
+	peer, err := h.users.Get(ctx, peerID)
+	if err != nil {
+		return nil, grpcutil.Error(err)
+	}
+	last, unread, err := h.messages.DialogSummary(ctx, userID, dialog.ID)
+	if err != nil {
+		return nil, grpcutil.Error(err)
+	}
+	result := &chatv1.Dialog{
+		Id: dialog.ID.String(), Peer: user.SummaryToProto(peer), UnreadCount: unread,
+		CreatedAt: timestamppb.New(dialog.CreatedAt), UpdatedAt: timestamppb.New(dialog.UpdatedAt),
+	}
+	if last != nil {
+		result.LastMessage = message.ToProto(*last)
+	}
+	return result, nil
 }

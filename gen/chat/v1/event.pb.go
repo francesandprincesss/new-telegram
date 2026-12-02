@@ -108,6 +108,7 @@ type MessagesRead struct {
 	ReaderId      string                 `protobuf:"bytes,2,opt,name=reader_id,json=readerId,proto3" json:"reader_id,omitempty"`
 	UpToMessageId string                 `protobuf:"bytes,3,opt,name=up_to_message_id,json=upToMessageId,proto3" json:"up_to_message_id,omitempty"`
 	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
+	MessageIds    []string               `protobuf:"bytes,5,rep,name=message_ids,json=messageIds,proto3" json:"message_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -166,6 +167,13 @@ func (x *MessagesRead) GetUpToMessageId() string {
 func (x *MessagesRead) GetReadAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ReadAt
+	}
+	return nil
+}
+
+func (x *MessagesRead) GetMessageIds() []string {
+	if x != nil {
+		return x.MessageIds
 	}
 	return nil
 }
@@ -427,12 +435,14 @@ const file_chat_v1_event_proto_rawDesc = "" +
 	"\x13chat/v1/event.proto\x12\achat.v1\x1a\x14chat/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x18\n" +
 	"\x16SubscribeEventsRequest\"<\n" +
 	"\x0eMessageCreated\x12*\n" +
-	"\amessage\x18\x01 \x01(\v2\x10.chat.v1.MessageR\amessage\"\xa6\x01\n" +
+	"\amessage\x18\x01 \x01(\v2\x10.chat.v1.MessageR\amessage\"\xc7\x01\n" +
 	"\fMessagesRead\x12\x1b\n" +
 	"\tdialog_id\x18\x01 \x01(\tR\bdialogId\x12\x1b\n" +
 	"\treader_id\x18\x02 \x01(\tR\breaderId\x12'\n" +
 	"\x10up_to_message_id\x18\x03 \x01(\tR\rupToMessageId\x123\n" +
-	"\aread_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"\xd1\x01\n" +
+	"\aread_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\x12\x1f\n" +
+	"\vmessage_ids\x18\x05 \x03(\tR\n" +
+	"messageIds\"\xd1\x01\n" +
 	"\x0fReactionChanged\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x17\n" +
