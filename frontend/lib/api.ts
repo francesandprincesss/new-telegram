@@ -42,7 +42,11 @@ async function request<T>(path: string, options: { method?: string; data?: objec
 }
 
 function page(token: string) {
+<<<<<<< HEAD
   return "?" + new URLSearchParams({ page_size: "40", ...(token ? { page_token: token } : {}) });
+=======
+  return "?" + new URLSearchParams({ page_size: "15", ...(token ? { page_token: token } : {}) });
+>>>>>>> origin/feature/message-and-event
 }
 
 export const api = {
@@ -59,8 +63,13 @@ export const api = {
   messages: (id: string, token = "", signal?: AbortSignal) =>
     request<{ messages: Message[]; page_info: PageInfo }>(`/dialogs/${id}/messages` + page(token), { signal }),
   send: (id: string, body: string) => request<Message>(`/dialogs/${id}/messages`, { method: "POST", data: { body } }),
+<<<<<<< HEAD
   read: (id: string, messageId: string, signal?: AbortSignal) =>
     request<unknown>(`/dialogs/${id}/read`, { method: "POST", data: { up_to_message_id: messageId }, signal }),
+=======
+  read: (id: string, messageIds: string[]) =>
+    request<{ read_at: string }>(`/dialogs/${id}/read`, { method: "POST", data: { message_ids: messageIds } }),
+>>>>>>> origin/feature/message-and-event
   react: (id: string, reaction: ReactionKind | null) => reaction
     ? request<Reaction>(`/messages/${id}/reaction`, { method: "PUT", data: { reaction } })
     : request<{ removed: boolean }>(`/messages/${id}/reaction`, { method: "DELETE" }),

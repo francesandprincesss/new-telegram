@@ -61,5 +61,18 @@ services:
       - "127.0.0.1:3000:3000"
     restart: unless-stopped
 
+  frontend:
+    build:
+      context: ./frontend
+      additional_contexts:
+        chat_proto: ./proto
+    depends_on:
+      - server
+    environment:
+      CHAT_GRPC_TARGET: server:50051
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
 volumes:
   postgres-data:

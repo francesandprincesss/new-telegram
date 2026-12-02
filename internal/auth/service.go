@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/francesandprincesss/new-telegram/internal/apperror"
 	"github.com/google/uuid"
@@ -46,7 +47,10 @@ func (s *Service) Register(ctx context.Context, username, password string) (Resu
 
 func (s *Service) Login(ctx context.Context, username, password string) (Result, error) {
 	invalid := apperror.New(apperror.CodeUnauthenticated, "invalid username or password")
-	if !usernamePattern.MatchString(username) || validatePassword(password) != nil {
+	// Accept the legacy minimum in bytes so shorter Unicode passwords still work.
+	if !usernamePattern.MatchString(username) || len(password) < legacyMinPasswordBytes ||
+		len(password) > maxPasswordCharacters*utf8.UTFMax ||
+		!utf8.ValidString(password) || utf8.RuneCountInString(password) > maxPasswordCharacters {
 		return Result{}, invalid
 	}
 	credentials, err := s.repository.FindCredentialsByNormalizedUsername(ctx, strings.ToLower(username))

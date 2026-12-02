@@ -22,10 +22,18 @@ type ThreadProps = {
   onChange: () => void;
   errorMessage: (error: unknown) => string;
   visibleOnMobile: boolean;
+<<<<<<< HEAD
 };
 
 export function Thread({
   dialog, userId, revision, details, setDetails, back, onChange, errorMessage, visibleOnMobile,
+=======
+  modalOpen: boolean;
+};
+
+export function Thread({
+  dialog, userId, revision, details, setDetails, back, onChange, errorMessage, visibleOnMobile, modalOpen,
+>>>>>>> origin/feature/message-and-event
 }: ThreadProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [token, setToken] = useState<string | null>(null);
@@ -36,15 +44,25 @@ export function Thread({
   const [actionError, setActionError] = useState("");
   const [openReaction, setOpenReaction] = useState<string>();
   const [updatingReaction, setUpdatingReaction] = useState<string>();
+<<<<<<< HEAD
   const [atEnd, setAtEnd] = useState(true);
   const [viewing, setViewing] = useState(false);
   const [retry, setRetry] = useState(0);
+=======
+  const [viewing, setViewing] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [receiptError, setReceiptError] = useState("");
+>>>>>>> origin/feature/message-and-event
   const pane = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const info = useRef<HTMLButtonElement>(null);
   const pages = useRef(1);
   const loadedMessages = useRef<Message[]>([]);
+<<<<<<< HEAD
   const latestRead = useRef("");
+=======
+  const requestedReceipts = useRef(new Set<string>());
+>>>>>>> origin/feature/message-and-event
   const scroll = useRef<{ bottom?: true; height?: number; top?: number } | null>(null);
   const { id, peer } = dialog;
 
@@ -100,22 +118,38 @@ export function Thread({
 
   useEffect(() => {
     const compact = matchMedia("(max-width: 620px)");
+<<<<<<< HEAD
     function update() {
       setViewing(!document.hidden && document.hasFocus() && (!compact.matches || visibleOnMobile));
+=======
+    const overlay = matchMedia("(max-width: 850px)");
+    function update() {
+      setViewing(!document.hidden && document.hasFocus() &&
+        (!compact.matches || visibleOnMobile) && !(overlay.matches && details) && !modalOpen);
+>>>>>>> origin/feature/message-and-event
     }
     // Evaluate from browser events and once after layout.
     const frame = requestAnimationFrame(update);
     compact.addEventListener("change", update);
+<<<<<<< HEAD
+=======
+    overlay.addEventListener("change", update);
+>>>>>>> origin/feature/message-and-event
     document.addEventListener("visibilitychange", update);
     window.addEventListener("focus", update);
     window.addEventListener("blur", update);
     return () => {
       cancelAnimationFrame(frame);
       compact.removeEventListener("change", update);
+<<<<<<< HEAD
+=======
+      overlay.removeEventListener("change", update);
+>>>>>>> origin/feature/message-and-event
       document.removeEventListener("visibilitychange", update);
       window.removeEventListener("focus", update);
       window.removeEventListener("blur", update);
     };
+<<<<<<< HEAD
   }, [visibleOnMobile]);
 
   const unread = messages.findLast(message => message.sender_id !== userId && !message.read_at)?.id;
@@ -128,6 +162,48 @@ export function Thread({
       setActionError(errorMessage(error));
     });
   }, [viewing, atEnd, unread, id, onChange, errorMessage]);
+=======
+  }, [visibleOnMobile, details, modalOpen]);
+
+  useEffect(() => {
+    const list = pane.current;
+    if (!viewing || !list || receiptError || modalOpen || (details && matchMedia("(max-width: 850px)").matches)) return;
+    const requested = requestedReceipts.current;
+    // An edge touching the pane can intersect with zero area. Also observe the first positive overlap.
+    const observer = new IntersectionObserver(entries => {
+      if (document.hidden || !document.hasFocus()) return;
+      const visible: string[] = [];
+      for (const entry of entries) {
+        const messageId = (entry.target as HTMLElement).dataset.unreadMessageId;
+        if (!messageId || requested.has(messageId) || !entry.isIntersecting ||
+            !entry.intersectionRect.width || !entry.intersectionRect.height) continue;
+        requested.add(messageId);
+        observer.unobserve(entry.target);
+        visible.push(messageId);
+      }
+
+      for (let offset = 0; offset < visible.length; offset += 100) {
+        const batch = visible.slice(offset, offset + 100);
+        // The user has seen these messages even if they switch chats before the request finishes.
+        api.read(id, batch).then(({ read_at }) => {
+          const acknowledged = new Set(batch);
+          setMessages(value => value.map(message => !message.read_at && acknowledged.has(message.id)
+            ? { ...message, read_at }
+            : message));
+          onChange();
+        }, error => {
+          for (const messageId of batch) requested.delete(messageId);
+          setReceiptError(errorMessage(error));
+        });
+      }
+    }, { root: list, threshold: [0, Number.EPSILON] });
+    for (const element of list.querySelectorAll<HTMLElement>("[data-unread-message-id]")) {
+      const messageId = element.dataset.unreadMessageId;
+      if (messageId && !requested.has(messageId)) observer.observe(element);
+    }
+    return () => observer.disconnect();
+  }, [viewing, messages, id, onChange, errorMessage, receiptError, modalOpen, details]);
+>>>>>>> origin/feature/message-and-event
 
   async function older() {
     if (!token || moreBusy) return;
@@ -202,11 +278,15 @@ export function Thread({
           <IconButton ref={info} name="details" label="Сведения о чате" className="info"
             aria-controls="chat-details" aria-expanded={details} onClick={() => setDetails(!details)} />
         </header>
+<<<<<<< HEAD
         <div className="messages" ref={pane} aria-label="Сообщения" role="log" aria-live="polite"
           onScroll={event => {
             const list = event.currentTarget;
             setAtEnd(list.scrollHeight - list.scrollTop - list.clientHeight <= 48);
           }}>
+=======
+        <div className="messages" ref={pane} aria-label="Сообщения" role="log" aria-live="polite">
+>>>>>>> origin/feature/message-and-event
           {token && <button type="button" className="quiet-action self-center" disabled={moreBusy} onClick={older}>
             {moreBusy ? "Загрузка…" : "Предыдущие сообщения"}
           </button>}
@@ -226,12 +306,21 @@ export function Thread({
             return (
               <Fragment key={message.id}>
                 {showDay && <div className="day">{day}</div>}
+<<<<<<< HEAD
                 <article className={`message ${sent ? "sent" : ""}`} aria-label={sent ? "Вы" : peer.username}>
+=======
+                <article className={`message ${sent ? "sent" : ""}`} aria-label={sent ? "Вы" : peer.username}
+                  data-unread-message-id={!sent && !message.read_at ? message.id : undefined}>
+>>>>>>> origin/feature/message-and-event
                   <p>{message.body}</p>
                   <div className="message-meta">
                     <Timestamp value={message.created_at} />
                     {sent && <span className={`icon icon-check ${message.read_at ? "is-read" : ""}`} role="img"
+<<<<<<< HEAD
                       aria-label={message.read_at ? "Прочитано" : "Отправлено"} title={message.read_at ? "Прочитано" : "Отправлено"} />}
+=======
+                      aria-label={message.read_at ? "Прочитано" : "Доставлено"} title={message.read_at ? "Прочитано" : "Доставлено"} />}
+>>>>>>> origin/feature/message-and-event
                     <span className="message-menu">
                       <IconButton name="more" label="Реакции" aria-expanded={menuOpen}
                         onClick={() => setOpenReaction(menuOpen ? undefined : message.id)} />
@@ -257,6 +346,13 @@ export function Thread({
         </div>
         <div className="composer-area">
           {actionError && <p className="error-text mb-2" role="alert">{actionError}</p>}
+<<<<<<< HEAD
+=======
+          {receiptError && <div className="mb-2 flex items-center gap-2">
+            <p className="error-text" role="alert">{receiptError}</p>
+            <button type="button" className="quiet-action" onClick={() => setReceiptError("")}>Повторить</button>
+          </div>}
+>>>>>>> origin/feature/message-and-event
           <form className="composer" onSubmit={send}>
             <textarea rows={1} ref={input} value={draft} onChange={event => setDraft(event.target.value)}
               onKeyDown={event => {

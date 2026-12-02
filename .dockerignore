@@ -4,4 +4,8 @@
 bin
 coverage.out
 .DS_Store
+<<<<<<< HEAD
 frontend/
+=======
+frontend
+>>>>>>> origin/feature/message-and-event

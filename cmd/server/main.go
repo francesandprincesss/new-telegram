@@ -52,6 +52,7 @@ func run() error {
 	presenceManager := presence.NewManager(presenceRepository, presence.NewPeerRepository(db), hub)
 	presenceService := presence.NewService(presenceManager)
 	userService := user.NewService(user.NewRepository(db), presenceManager)
+<<<<<<< HEAD
 	chatService := chat.NewService(chat.NewRepository(db), userService)
 	messageService := message.NewService(message.NewRepository(db), chatService, hub)
 	messaging := webapi.Messaging{
@@ -60,10 +61,19 @@ func run() error {
 		Receipts:  readreceipt.NewService(readreceipt.NewRepository(db), messageService, hub),
 		Reactions: reaction.NewService(reaction.NewRepository(db), messageService, hub),
 	}
+=======
+	chatRepo := chat.NewRepo(db)
+	chatService := chat.NewService(chatRepo, userService)
+	messageRepo := message.NewRepo(db)
+	messageService := message.NewService(messageRepo, chatService, hub)
+	receiptService := readreceipt.NewService(readreceipt.NewRepository(db), messageService, chatService, hub)
+	reactionService := reaction.NewService(reaction.NewRepository(db), messageService, hub)
+>>>>>>> origin/feature/message-and-event
 	jwtManager := auth.NewJWTManager(cfg.JWT.Secret, cfg.JWT.Issuer, cfg.JWT.TTL)
-	authService := auth.NewService(auth.NewRepository(db), auth.NewBcryptHasher(0), jwtManager)
+	authService := auth.NewService(auth.NewRepository(db), auth.NewPasswordHasher(), jwtManager)
 	authInterceptor := auth.NewInterceptor(jwtManager)
 
+<<<<<<< HEAD
 	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(authInterceptor.Unary()), grpc.StreamInterceptor(authInterceptor.Stream()))
 	chatv1.RegisterAuthServiceServer(grpcServer, auth.NewHandler(authService))
 	chatv1.RegisterUserServiceServer(grpcServer, user.NewHandler(userService))
@@ -75,6 +85,17 @@ func run() error {
 		ReadTimeout:       10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
+=======
+	server := grpc.NewServer(grpc.UnaryInterceptor(authInterceptor.Unary()), grpc.StreamInterceptor(authInterceptor.Stream()))
+	chatv1.RegisterAuthServiceServer(server, auth.NewHandler(authService))
+	chatv1.RegisterUserServiceServer(server, user.NewHandler(userService))
+	chatv1.RegisterPresenceServiceServer(server, presence.NewHandler(presenceService))
+	chatv1.RegisterEventServiceServer(server, event.NewHandler(hub, presenceManager))
+	chatv1.RegisterChatServiceServer(server, chat.NewHandler(chatService, userService, messageService))
+	chatv1.RegisterMessageServiceServer(server, message.NewHandler(messageService))
+	chatv1.RegisterReadReceiptServiceServer(server, readreceipt.NewHandler(receiptService))
+	chatv1.RegisterReactionServiceServer(server, reaction.NewHandler(reactionService))
+>>>>>>> origin/feature/message-and-event
 
 	grpcListener, err := net.Listen("tcp", cfg.GRPCAddress)
 	if err != nil {

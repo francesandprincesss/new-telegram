@@ -12,11 +12,14 @@ import (
 type Service struct {
 	repository Repository
 	messages   MessageAccess
+	dialogs    DialogAccess
 	events     Publisher
 }
 
-func NewService(repository Repository, messages MessageAccess, events Publisher) *Service {
-	return &Service{repository: repository, messages: messages, events: events}
+const MaxMessagesPerReceipt = 100
+
+func NewService(repository Repository, messages MessageAccess, dialogs DialogAccess, events Publisher) *Service {
+	return &Service{repository: repository, messages: messages, dialogs: dialogs, events: events}
 }
 
 func (s *Service) MarkRead(ctx context.Context, actorID, dialogID, upToMessageID uuid.UUID) (MarkResult, error) {
@@ -34,6 +37,7 @@ func (s *Service) MarkRead(ctx context.Context, actorID, dialogID, upToMessageID
 	if err != nil {
 		return MarkResult{}, err
 	}
+<<<<<<< HEAD
 	if result.MarkedCount > 0 {
 		s.events.PublishTo(participants[:], event.Event{
 			ID: uuid.New(), OccurredAt: result.ReadAt,
@@ -44,3 +48,44 @@ func (s *Service) MarkRead(ctx context.Context, actorID, dialogID, upToMessageID
 	}
 	return result, nil
 }
+=======
+	s.publishRead(participants, result, event.MessagesRead{DialogID: dialogID, ReaderID: actorID, UpToMessageID: upToMessageID})
+	return result, nil
+}
+
+func (s *Service) MarkMessagesRead(ctx context.Context, actorID, dialogID uuid.UUID, messageIDs []uuid.UUID) (MarkResult, error) {
+	if len(messageIDs) == 0 || len(messageIDs) > MaxMessagesPerReceipt {
+		return MarkResult{}, apperror.New(apperror.CodeInvalidArgument, "message_ids must contain between 1 and 100 IDs")
+	}
+	participants, err := s.dialogs.Participants(ctx, dialogID)
+	if err != nil {
+		return MarkResult{}, err
+	}
+	if actorID != participants[0] && actorID != participants[1] {
+		return MarkResult{}, apperror.New(apperror.CodeForbidden, "dialog access denied")
+	}
+	seen := make(map[uuid.UUID]bool, len(messageIDs))
+	ids := make([]uuid.UUID, 0, len(messageIDs))
+	for _, id := range messageIDs {
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	result, err := s.repository.MarkMessages(ctx, dialogID, actorID, ids, time.Now().UTC())
+	if err != nil {
+		return MarkResult{}, err
+	}
+	s.publishRead(participants, result, event.MessagesRead{DialogID: dialogID, ReaderID: actorID, MessageIDs: result.MarkedIDs})
+	return result, nil
+}
+
+func (s *Service) publishRead(participants [2]uuid.UUID, result MarkResult, payload event.MessagesRead) {
+	if result.MarkedCount > 0 {
+		payload.ReadAt = result.ReadAt
+		s.events.PublishTo(participants[:], event.Event{
+			ID: uuid.New(), OccurredAt: result.ReadAt, Payload: payload,
+		})
+	}
+}
+>>>>>>> origin/feature/message-and-event

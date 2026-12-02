@@ -3,9 +3,11 @@ package auth
 import (
 	"context"
 	"strings"
+	"time"
 
 	chatv1 "github.com/francesandprincesss/new-telegram/gen/chat/v1"
 	"github.com/francesandprincesss/new-telegram/internal/session"
+	"github.com/google/uuid"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -14,6 +16,10 @@ import (
 
 type Interceptor struct{ verifier TokenVerifier }
 
+type expiringTokenVerifier interface {
+	VerifyWithExpiry(string) (uuid.UUID, time.Time, error)
+}
+
 func NewInterceptor(verifier TokenVerifier) *Interceptor { return &Interceptor{verifier: verifier} }
 
 func (i *Interceptor) Unary() grpc.UnaryServerInterceptor {
@@ -21,7 +27,7 @@ func (i *Interceptor) Unary() grpc.UnaryServerInterceptor {
 		if isPublic(info.FullMethod) {
 			return handler(ctx, req)
 		}
-		authenticated, err := i.authenticate(ctx)
+		authenticated, _, err := i.authenticate(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -34,28 +40,40 @@ func (i *Interceptor) Stream() grpc.StreamServerInterceptor {
 		if isPublic(info.FullMethod) {
 			return handler(srv, stream)
 		}
-		ctx, err := i.authenticate(stream.Context())
+		ctx, expiry, err := i.authenticate(stream.Context())
 		if err != nil {
 			return err
+		}
+		if !expiry.IsZero() {
+			deadlineCtx, cancel := context.WithDeadline(ctx, expiry)
+			defer cancel()
+			ctx = deadlineCtx
 		}
 		return handler(srv, &authenticatedStream{ServerStream: stream, ctx: ctx})
 	}
 }
 
-func (i *Interceptor) authenticate(ctx context.Context) (context.Context, error) {
+func (i *Interceptor) authenticate(ctx context.Context) (context.Context, time.Time, error) {
 	values := metadata.ValueFromIncomingContext(ctx, "authorization")
 	if len(values) != 1 {
-		return nil, status.Error(codes.Unauthenticated, "authorization token is required")
+		return nil, time.Time{}, status.Error(codes.Unauthenticated, "authorization token is required")
 	}
 	parts := strings.Fields(values[0])
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || parts[1] == "" {
-		return nil, status.Error(codes.Unauthenticated, "invalid authorization header")
+		return nil, time.Time{}, status.Error(codes.Unauthenticated, "invalid authorization header")
 	}
-	userID, err := i.verifier.Verify(parts[1])
+	var userID uuid.UUID
+	var expiry time.Time
+	var err error
+	if verifier, ok := i.verifier.(expiringTokenVerifier); ok {
+		userID, expiry, err = verifier.VerifyWithExpiry(parts[1])
+	} else {
+		userID, err = i.verifier.Verify(parts[1])
+	}
 	if err != nil {
-		return nil, status.Error(codes.Unauthenticated, "invalid authorization token")
+		return nil, time.Time{}, status.Error(codes.Unauthenticated, "invalid authorization token")
 	}
-	return session.WithUserID(ctx, userID), nil
+	return session.WithUserID(ctx, userID), expiry, nil
 }
 
 func isPublic(method string) bool {

@@ -9,6 +9,7 @@ import (
 	"github.com/francesandprincesss/new-telegram/internal/session"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -41,6 +42,9 @@ func (h *Handler) SubscribeEvents(_ *chatv1.SubscribeEventsRequest, stream grpc.
 			log.Printf("disconnect presence for %s: %v", userID, err)
 		}
 	}()
+	if err := stream.SendHeader(metadata.Pairs("chat-stream-ready", "1")); err != nil {
+		return err
+	}
 	for {
 		select {
 		case event := <-subscription.Events:
@@ -50,7 +54,7 @@ func (h *Handler) SubscribeEvents(_ *chatv1.SubscribeEventsRequest, stream grpc.
 		case <-subscription.Done:
 			return status.Error(codes.ResourceExhausted, "event stream was closed")
 		case <-stream.Context().Done():
-			return stream.Context().Err()
+			return status.FromContextError(stream.Context().Err()).Err()
 		}
 	}
 }
@@ -63,7 +67,15 @@ func toEnvelope(value Event) *chatv1.EventEnvelope {
 	case MessageCreated:
 		envelope.Payload = &chatv1.EventEnvelope_MessageCreated{MessageCreated: &chatv1.MessageCreated{Message: &chatv1.Message{Id: payload.MessageID.String(), DialogId: payload.DialogID.String(), SenderId: payload.SenderID.String(), Body: payload.Body, CreatedAt: timestamppb.New(payload.CreatedAt)}}}
 	case MessagesRead:
-		envelope.Payload = &chatv1.EventEnvelope_MessagesRead{MessagesRead: &chatv1.MessagesRead{DialogId: payload.DialogID.String(), ReaderId: payload.ReaderID.String(), UpToMessageId: payload.UpToMessageID.String(), ReadAt: timestamppb.New(payload.ReadAt)}}
+		read := &chatv1.MessagesRead{DialogId: payload.DialogID.String(), ReaderId: payload.ReaderID.String(), ReadAt: timestamppb.New(payload.ReadAt)}
+		if len(payload.MessageIDs) > 0 {
+			for _, id := range payload.MessageIDs {
+				read.MessageIds = append(read.MessageIds, id.String())
+			}
+		} else {
+			read.UpToMessageId = payload.UpToMessageID.String()
+		}
+		envelope.Payload = &chatv1.EventEnvelope_MessagesRead{MessagesRead: read}
 	case ReactionChanged:
 		envelope.Payload = &chatv1.EventEnvelope_ReactionChanged{ReactionChanged: &chatv1.ReactionChanged{MessageId: payload.MessageID.String(), UserId: payload.UserID.String(), Reaction: eventReaction(payload.Reaction), Removed: payload.Removed, UpdatedAt: timestamppb.New(payload.UpdatedAt)}}
 	}
