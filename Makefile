@@ -4,7 +4,7 @@ PROTOC_GEN_GO := .tools/protoc-gen-go
 PROTOC_GEN_GO_GRPC := .tools/protoc-gen-go-grpc
 GO_PACKAGES := ./cmd/... ./gen/... ./internal/...
 
-.PHONY: proto build test test-race vet migrate-up migrate-down docker-up docker-down
+.PHONY: proto build test test-race test-integration test-e2e vet migrate-up migrate-down docker-up docker-down
 
 proto: $(PROTOC_GEN_GO) $(PROTOC_GEN_GO_GRPC)
 	protoc --proto_path=proto \
@@ -30,6 +30,14 @@ test:
 
 test-race:
 	go test -race $(GO_PACKAGES)
+
+test-integration:
+	@test -n "$$CHAT_TEST_DATABASE_URL" || { echo "Set CHAT_TEST_DATABASE_URL to a test PostgreSQL URL"; exit 1; }
+	go test -count=1 -v ./tests/integration
+
+test-e2e:
+	@test -n "$$CHAT_TEST_GRPC_TARGET" || { echo "Set CHAT_TEST_GRPC_TARGET to the test gRPC server address"; exit 1; }
+	go test -count=1 -v ./tests/e2e
 
 vet:
 	go vet $(GO_PACKAGES)
