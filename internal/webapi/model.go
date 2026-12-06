@@ -53,7 +53,13 @@ func eventResult(value event.Event) map[string]any {
 	case event.MessageCreated:
 		result["payload"] = map[string]any{"message_id": payload.MessageID, "dialog_id": payload.DialogID, "sender_id": payload.SenderID, "body": payload.Body, "created_at": payload.CreatedAt}
 	case event.MessagesRead:
-		result["payload"] = map[string]any{"dialog_id": payload.DialogID, "reader_id": payload.ReaderID, "up_to_message_id": payload.UpToMessageID, "read_at": payload.ReadAt}
+		read := map[string]any{"dialog_id": payload.DialogID, "reader_id": payload.ReaderID, "read_at": payload.ReadAt}
+		if len(payload.MessageIDs) > 0 {
+			read["message_ids"] = payload.MessageIDs
+		} else {
+			read["up_to_message_id"] = payload.UpToMessageID
+		}
+		result["payload"] = read
 	case event.ReactionChanged:
 		result["payload"] = map[string]any{"message_id": payload.MessageID, "user_id": payload.UserID, "reaction": payload.Reaction, "removed": payload.Removed, "updated_at": payload.UpdatedAt}
 	default:

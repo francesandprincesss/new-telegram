@@ -1,8 +1,5 @@
 package message
 
-<<<<<<< HEAD
-// TODO: Implement chat.v1.MessageServiceServer and enforce page-size limits.
-=======
 import (
 	"context"
 
@@ -35,21 +32,19 @@ func (h *Handler) Register(server *grpc.Server) {
 func (h *Handler) SendMessage(ctx context.Context, req *chatv1.SendMessageRequest) (*chatv1.Message, error) {
 	userID, err := session.UserID(ctx)
 	if err != nil {
-		return nil, status.Error(codes.Unauthenticated, "unautenticated requaired")
+		return nil, status.Error(codes.Unauthenticated, "authentication is required")
 	}
 
 	if req == nil {
-		return nil, status.Error(codes.InvalidArgument, "incorrect request")
+		return nil, status.Error(codes.InvalidArgument, "request is required")
 	}
 
 	dialogID, err := uuid.Parse(req.GetDialogId())
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, "invalid have dialog id")
+	if err != nil || dialogID == uuid.Nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid dialog_id")
 	}
 
-	body := req.GetBody()
-
-	message, err := h.service.SendMessage(ctx, dialogID, userID, body)
+	message, err := h.service.SendMessage(ctx, userID, dialogID, req.GetBody())
 	if err != nil {
 		return nil, grpcutil.Error(err)
 	}
@@ -60,11 +55,11 @@ func (h *Handler) SendMessage(ctx context.Context, req *chatv1.SendMessageReques
 func (h *Handler) ListMessages(ctx context.Context, req *chatv1.ListMessagesRequest) (*chatv1.ListMessagesResponse, error) {
 	userID, err := session.UserID(ctx)
 	if err != nil {
-		return nil, status.Error(codes.Unauthenticated, "unauthenticated requaired")
+		return nil, status.Error(codes.Unauthenticated, "authentication is required")
 	}
 
 	if req == nil {
-		return nil, status.Error(codes.InvalidArgument, "invalid request")
+		return nil, status.Error(codes.InvalidArgument, "request is required")
 	}
 
 	limit := int(req.GetPageSize())
@@ -74,29 +69,17 @@ func (h *Handler) ListMessages(ctx context.Context, req *chatv1.ListMessagesRequ
 	}
 
 	if limit < 0 || limit > 15 {
-		return nil, status.Error(codes.InvalidArgument, "invalid limit")
+		return nil, status.Error(codes.InvalidArgument, "invalid page size")
 	}
 
 	dialogID, err := uuid.Parse(req.GetDialogId())
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, "invalid dialogID")
+	if err != nil || dialogID == uuid.Nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid dialog_id")
 	}
 
-	token := req.GetPageToken()
-
-	cursor, err := decodePageToken(token)
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, "invalid token")
-	}
-
-	messages, err := h.service.ListMessages(ctx, userID, dialogID, cursor, limit)
+	messages, nextToken, err := h.service.ListMessages(ctx, userID, dialogID, limit, req.GetPageToken())
 	if err != nil {
 		return nil, grpcutil.Error(err)
-	}
-
-	hasNext := len(messages) > limit
-	if hasNext {
-		messages = messages[:limit]
 	}
 
 	pbMessages := make([]*chatv1.Message, 0, len(messages))
@@ -105,35 +88,10 @@ func (h *Handler) ListMessages(ctx context.Context, req *chatv1.ListMessagesRequ
 		pbMessages = append(pbMessages, ToProto(message))
 	}
 
-	if hasNext {
-		lastMessage := messages[len(messages)-1]
-
-		nextToken, err := encodePageToken(&Cursor{
-			CreatedAt: lastMessage.CreatedAt,
-			ID:        lastMessage.ID,
-		})
-		if err != nil {
-			return nil, status.Error(codes.Internal, "failed to encode page token")
-		}
-
-		response := &chatv1.ListMessagesResponse{
-			Messages: pbMessages,
-			PageInfo: &chatv1.PageInfo{
-				NextPageToken: nextToken,
-			},
-		}
-
-		return response, nil
-	}
-
-	response := &chatv1.ListMessagesResponse{
+	return &chatv1.ListMessagesResponse{
 		Messages: pbMessages,
-		PageInfo: &chatv1.PageInfo{
-			NextPageToken: "",
-		},
-	}
-
-	return response, nil
+		PageInfo: &chatv1.PageInfo{NextPageToken: nextToken},
+	}, nil
 }
 
 func ToProto(value Message) *chatv1.Message {
@@ -149,4 +107,3 @@ func ToProto(value Message) *chatv1.Message {
 	}
 	return result
 }
->>>>>>> origin/feature/message-and-event

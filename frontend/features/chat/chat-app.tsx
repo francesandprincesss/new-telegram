@@ -220,14 +220,6 @@ function Workspace({ user, onExpired }: { user: User; onExpired: () => void }) {
             {!connected && <span className="subtle" role="status">Подключение…</span>}
           </div>
           <button type="button" className="quiet-action" disabled={logoutBusy} onClick={logout}>Выйти</button>
-<<<<<<< HEAD
-          <label className="sr-only" htmlFor="status">Ваш статус</label>
-          <select className="status-select" id="status" value={status} disabled={statusBusy || !connected}
-            onChange={event => void changeStatus(event.target.value as Exclude<Status, "OFFLINE">)}>
-            {status === "OFFLINE" && <option value="OFFLINE" disabled>{statusLabels.OFFLINE}</option>}
-            {(["ONLINE", "IDLE", "DND"] as const).map(value => <option key={value} value={value}>{statusLabels[value]}</option>)}
-          </select>
-=======
           <label className="status-control">
             <span className="sr-only">Ваш статус</span>
             <select className="status-select" value={status} disabled={statusBusy || !connected}
@@ -236,17 +228,12 @@ function Workspace({ user, onExpired }: { user: User; onExpired: () => void }) {
               {(["ONLINE", "IDLE", "DND"] as const).map(value => <option key={value} value={value}>{statusLabels[value]}</option>)}
             </select>
           </label>
->>>>>>> origin/feature/message-and-event
         </div>
       </aside>
       {active
         ? <Thread key={active.id} dialog={active} userId={user.id} revision={revision} details={details}
             setDetails={setDetails} back={back} onChange={refresh} errorMessage={errorMessage}
-<<<<<<< HEAD
-            visibleOnMobile={threadOpen} />
-=======
             visibleOnMobile={threadOpen} modalOpen={finding} />
->>>>>>> origin/feature/message-and-event
         : <section className="conversation" aria-label="Переписка">
           <div className="empty-thread">
             <p className="subtle">{dialogs.length ? "Выберите чат" : "Начните новый чат"}</p>

@@ -1,8 +1,5 @@
 package chat
 
-<<<<<<< HEAD
-// TODO: Implement chat.v1.ChatServiceServer and validate UUID/page-token inputs.
-=======
 import (
 	"context"
 
@@ -38,11 +35,11 @@ func (h *Handler) Register(server *grpc.Server) {
 func (h *Handler) CreateDirectDialog(ctx context.Context, req *chatv1.CreateDirectDialogRequest) (*chatv1.Dialog, error) {
 	userID, err := session.UserID(ctx)
 	if err != nil {
-		return nil, status.Error(codes.Unauthenticated, "authentication requaired")
+		return nil, status.Error(codes.Unauthenticated, "authentication is required")
 	}
 
 	otherUserID, err := uuid.Parse(req.GetOtherUserId())
-	if err != nil {
+	if err != nil || otherUserID == uuid.Nil {
 		return nil, status.Error(codes.InvalidArgument, "invalid other_user_id")
 	}
 
@@ -57,14 +54,13 @@ func (h *Handler) CreateDirectDialog(ctx context.Context, req *chatv1.CreateDire
 func (h *Handler) ListDialogs(
 	ctx context.Context, req *chatv1.ListDialogsRequest,
 ) (*chatv1.ListDialogsResponse, error) {
-
 	userID, err := session.UserID(ctx)
 	if err != nil {
-		return nil, status.Error(codes.Unauthenticated, "authentification requaired")
+		return nil, status.Error(codes.Unauthenticated, "authentication is required")
 	}
 
 	if req == nil {
-		return nil, status.Error(codes.InvalidArgument, "request is requaired")
+		return nil, status.Error(codes.InvalidArgument, "request is required")
 	}
 
 	limit := int(req.GetPageSize())
@@ -77,22 +73,9 @@ func (h *Handler) ListDialogs(
 		return nil, status.Error(codes.InvalidArgument, "invalid page size")
 	}
 
-	token := req.GetPageToken()
-
-	cursor, err := decodePageToken(token)
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, "invalid page token")
-	}
-
-	dialogs, err := h.service.ListDialogs(ctx, userID, cursor, limit)
+	dialogs, nextToken, err := h.service.ListDialogs(ctx, userID, limit, req.GetPageToken())
 	if err != nil {
 		return nil, grpcutil.Error(err)
-	}
-
-	hasNext := len(dialogs) > limit
-
-	if hasNext {
-		dialogs = dialogs[:limit]
 	}
 
 	pbDialogs := make([]*chatv1.Dialog, 0, len(dialogs))
@@ -105,36 +88,10 @@ func (h *Handler) ListDialogs(
 		pbDialogs = append(pbDialogs, result)
 	}
 
-	if hasNext {
-		lastDialog := dialogs[len(dialogs)-1]
-
-		nextToken, err := encodePageToken(&Cursor{
-			UpdatedAt: lastDialog.UpdatedAt,
-			ID:        lastDialog.ID,
-		})
-		if err != nil {
-			return nil, status.Error(codes.Internal, "failed to encode page token")
-		}
-
-		response := &chatv1.ListDialogsResponse{
-			Dialogs: pbDialogs,
-			PageInfo: &chatv1.PageInfo{
-				NextPageToken: nextToken,
-			},
-		}
-
-		return response, nil
-
-	}
-
-	response := &chatv1.ListDialogsResponse{
-		Dialogs: pbDialogs,
-		PageInfo: &chatv1.PageInfo{
-			NextPageToken: "",
-		},
-	}
-
-	return response, nil
+	return &chatv1.ListDialogsResponse{
+		Dialogs:  pbDialogs,
+		PageInfo: &chatv1.PageInfo{NextPageToken: nextToken},
+	}, nil
 }
 
 func (h *Handler) dialogResult(ctx context.Context, userID uuid.UUID, dialog Dialog) (*chatv1.Dialog, error) {
@@ -159,4 +116,3 @@ func (h *Handler) dialogResult(ctx context.Context, userID uuid.UUID, dialog Dia
 	}
 	return result, nil
 }
->>>>>>> origin/feature/message-and-event

@@ -12,14 +12,6 @@ test("history deduplicates by ID and preserves PostgreSQL timestamp order", () =
   const third = message("a", "2026-11-25T10:15:05.000101Z");
   const read = { ...second, read_at: "2026-11-25T10:17:00Z" };
   assert.deepEqual(mergeMessages([second, third], [read, first]), [first, read, third]);
-<<<<<<< HEAD
-});
-
-test("validation counts UTF-8 password bytes and trimmed Unicode message characters", () => {
-  assert.ok(validateCredentials("ab", "abcdefgh"));
-  assert.equal(validateCredentials("user_12", "🙂".repeat(18)), "");
-  assert.ok(validateCredentials("user_12", "🙂".repeat(19)));
-=======
   assert.deepEqual(mergeMessages([read], [second]), [read]);
 });
 
@@ -33,7 +25,6 @@ test("registration counts Unicode password characters and login accepts legacy p
 });
 
 test("message validation counts trimmed Unicode characters", () => {
->>>>>>> origin/feature/message-and-event
   assert.ok(validateMessage(" \n "));
   assert.equal(validateMessage(" " + "🙂".repeat(4000) + " "), "");
   assert.ok(validateMessage("🙂".repeat(4001)));

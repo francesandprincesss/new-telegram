@@ -37,18 +37,6 @@ func (s *Service) MarkRead(ctx context.Context, actorID, dialogID, upToMessageID
 	if err != nil {
 		return MarkResult{}, err
 	}
-<<<<<<< HEAD
-	if result.MarkedCount > 0 {
-		s.events.PublishTo(participants[:], event.Event{
-			ID: uuid.New(), OccurredAt: result.ReadAt,
-			Payload: event.MessagesRead{
-				DialogID: dialogID, ReaderID: actorID, UpToMessageID: upToMessageID, ReadAt: result.ReadAt,
-			},
-		})
-	}
-	return result, nil
-}
-=======
 	s.publishRead(participants, result, event.MessagesRead{DialogID: dialogID, ReaderID: actorID, UpToMessageID: upToMessageID})
 	return result, nil
 }
@@ -88,4 +76,3 @@ func (s *Service) publishRead(participants [2]uuid.UUID, result MarkResult, payl
 		})
 	}
 }
->>>>>>> origin/feature/message-and-event

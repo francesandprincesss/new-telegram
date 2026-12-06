@@ -59,14 +59,10 @@ function compareTime(a: string, b: string) {
 
 export function mergeMessages(previous: Message[], fresh: Message[]) {
   const messages = new Map(previous.map(message => [message.id, message]));
-<<<<<<< HEAD
-  for (const message of fresh) messages.set(message.id, message);
-=======
   for (const message of fresh) {
     const readAt = message.read_at ?? messages.get(message.id)?.read_at ?? null;
     messages.set(message.id, { ...message, read_at: readAt });
   }
->>>>>>> origin/feature/message-and-event
   return [...messages.values()].sort((a, b) =>
     compareTime(a.created_at, b.created_at) || a.id.localeCompare(b.id)
   );
@@ -80,14 +76,6 @@ export function mergeDialogs(previous: Dialog[], fresh: Dialog[]) {
   );
 }
 
-<<<<<<< HEAD
-export function validateCredentials(username: string, password: string) {
-  if (!/^[A-Za-z0-9_]{3,32}$/.test(username)) {
-    return "Имя пользователя должно содержать 3–32 латинские буквы, цифры или подчёркивания";
-  }
-  const bytes = new TextEncoder().encode(password).length;
-  if (bytes < 8 || bytes > 72) return "Длина пароля должна быть от 8 до 72 байт";
-=======
 export function validateCredentials(username: string, password: string, mode: "register" | "login" = "register") {
   if (!/^[A-Za-z0-9_]{3,32}$/.test(username)) {
     return "Имя пользователя должно содержать 3–32 латинские буквы, цифры или подчёркивания";
@@ -95,7 +83,6 @@ export function validateCredentials(username: string, password: string, mode: "r
   const characters = [...password].length;
   if (mode === "register" && characters < 8) return "Пароль должен содержать минимум 8 символов";
   if (characters > 72) return "Пароль должен содержать не более 72 символов";
->>>>>>> origin/feature/message-and-event
   return "";
 }
 

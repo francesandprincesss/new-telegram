@@ -5,11 +5,7 @@ import { readEventStream } from "../lib/sse.ts";
 
 const base = new URL(process.env.CHAT_TEST_ORIGIN ?? "http://127.0.0.1:3000").origin;
 const suffix = randomBytes(5).toString("hex");
-<<<<<<< HEAD
-const password = randomBytes(18).toString("hex");
-=======
 const password = randomBytes(18).toString("hex") + "🙂".repeat(36);
->>>>>>> origin/feature/message-and-event
 
 function client() {
   let cookie = "";
@@ -58,26 +54,15 @@ async function listen(request: Request) {
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /text\/event-stream/);
   assert.ok(response.body);
-<<<<<<< HEAD
-  const events: { name: string; payload: Record<string, string> }[] = [];
-=======
   const events: { name: string; payload: Record<string, string | string[]> }[] = [];
->>>>>>> origin/feature/message-and-event
   const pump = readEventStream(response.body, (name, data) => events.push({ name, payload: JSON.parse(data).payload }))
     .catch(error => { if (!controller.signal.aborted) throw error; });
   return {
     close: async () => { controller.abort(); await pump; },
-<<<<<<< HEAD
-    has: async (name: string, key: string, value: string) => {
-      const until = Date.now() + 4000;
-      while (Date.now() < until) {
-        if (events.some(event => event.name === name && event.payload[key] === value)) return;
-=======
     has: async (name: string, key: string, value: string | string[]) => {
       const until = Date.now() + 4000;
       while (Date.now() < until) {
         if (events.some(event => event.name === name && JSON.stringify(event.payload[key]) === JSON.stringify(value))) return;
->>>>>>> origin/feature/message-and-event
         await pause(30);
       }
       assert.fail(`SSE event ${name} was not received`);
@@ -90,9 +75,6 @@ const bob = client();
 const outsider = client();
 
 assert.equal((await alice("/dialogs")).status, 401);
-<<<<<<< HEAD
-assert.equal((await alice("/auth/login", "POST", { username: "alice", password }, "https://example.org")).status, 403);
-=======
 for (const credential of ["invalid-token", "invalid%0Atoken"]) {
   const deniedStream = await fetch(base + "/api/v1/events", {
     headers: { cookie: "chat_session=" + credential }, signal: AbortSignal.timeout(5000),
@@ -103,7 +85,6 @@ for (const credential of ["invalid-token", "invalid%0Atoken"]) {
 assert.equal((await alice("/auth/login", "POST", { username: "alice", password }, "https://example.org")).status, 403);
 assert.equal((await alice("/auth/register", "POST", { username: "short_" + suffix, password: "я".repeat(7) })).status, 400);
 assert.equal((await alice("/auth/register", "POST", { username: "long_" + suffix, password: "я".repeat(73) })).status, 400);
->>>>>>> origin/feature/message-and-event
 const a = await register(alice, "alice_");
 const b = await register(bob, "bob_");
 await register(outsider, "other_");
@@ -148,8 +129,6 @@ try {
   assert.deepEqual(history.messages[1].reactions.map(({ user_id, reaction }) => [user_id, reaction]), [[b.id, "LOVE"]]);
   assert.equal((await json<{ removed: boolean }>(await bob(reactionPath, "DELETE"), 200)).removed, true);
 
-<<<<<<< HEAD
-=======
   const hidden = await json<Message>(await alice(path + "/messages", "POST", { body: "За пределами экрана" }), 201);
   const visible = await json<Message>(await alice(path + "/messages", "POST", { body: "Видимое сообщение" }), 201);
   const otherDialog = await json<Dialog>(await outsider("/dialogs", "POST", { other_user_id: b.id }), 200);
@@ -171,7 +150,6 @@ try {
   assert.ok(after.messages.find(message => message.id === visible.id)?.read_at);
   assert.equal(after.messages.find(message => message.id === hidden.id)?.read_at, null);
 
->>>>>>> origin/feature/message-and-event
   assert.equal((await bob("/presence/status", "PUT", { status: "DND" })).status, 200);
   await streamA.has("presence.changed", "status", "DND");
   await streamB.close();

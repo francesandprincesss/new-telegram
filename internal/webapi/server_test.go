@@ -21,6 +21,22 @@ import (
 
 type authStub struct{ result auth.Result }
 
+func TestMessagesReadEventIdentifiesTheMarkedMessages(t *testing.T) {
+	messageID := uuid.New()
+	exact := eventResult(event.Event{Payload: event.MessagesRead{MessageIDs: []uuid.UUID{messageID}}})
+	exactPayload := exact["payload"].(map[string]any)
+	ids, ok := exactPayload["message_ids"].([]uuid.UUID)
+	if !ok || len(ids) != 1 || ids[0] != messageID || exactPayload["up_to_message_id"] != nil {
+		t.Fatalf("unexpected payload for an exact receipt: %v", exactPayload)
+	}
+
+	cutoff := eventResult(event.Event{Payload: event.MessagesRead{UpToMessageID: messageID}})
+	cutoffPayload := cutoff["payload"].(map[string]any)
+	if cutoffPayload["up_to_message_id"] != messageID || cutoffPayload["message_ids"] != nil {
+		t.Fatalf("unexpected payload for a cutoff receipt: %v", cutoffPayload)
+	}
+}
+
 func (s authStub) Register(context.Context, string, string) (auth.Result, error) {
 	return s.result, nil
 }

@@ -38,7 +38,7 @@ authorization: Bearer <access_token>
 - gRPC: `chat.v1.AuthService/Register`
 - HTTP: `POST /api/v1/auth/register`
 - username: `^[A-Za-z0-9_]{3,32}$`, уникален без учёта регистра;
-- password: от 8 до 72 байт, хранится только как bcrypt hash.
+- password: от 8 до 72 символов Unicode, хранится в виде хеша Argon2id.
 
 ```bash
 curl -s http://localhost:8080/api/v1/auth/register \
@@ -63,8 +63,9 @@ curl -s http://localhost:8080/api/v1/auth/login \
   -d '{"username":"alice","password":"password123"}'
 ```
 
-Неизвестный username и неверный пароль возвращают одинаковую ошибку и выполняют
-bcrypt-сравнение, чтобы не раскрывать существование аккаунта по ответу или времени.
+При неизвестном имени пользователя и неверном пароле API возвращает одинаковую
+ошибку. Для неизвестного имени сервер проверяет хеш-заглушку. Старые аккаунты
+с bcrypt-хешами поддерживаются при входе.
 
 ## Пользователи
 
@@ -156,9 +157,9 @@ data: {"event_id":"...","type":"presence.changed","payload":{"user_id":"...","st
 
 ## Диалоги и сообщения
 
-Фронтенд на Next.js передаёт запросы этому API. Браузер получает HttpOnly-cookie
-сессии, а Next.js подставляет Bearer-токен при обращении к Go-серверу.
-При прямых вызовах Go API по-прежнему передавайте Bearer-токен.
+Фронтенд на Next.js вызывает gRPC-сервисы Go и передаёт поток событий браузеру
+через SSE. Браузер получает HttpOnly-cookie сессии, а Next.js передаёт Bearer-токен
+в метаданных gRPC. Для прямых HTTP-вызовов используйте Bearer-токен в заголовке.
 
 | HTTP | Тело запроса | Ответ |
 |---|---|---|
@@ -176,6 +177,9 @@ data: {"event_id":"...","type":"presence.changed","payload":{"user_id":"...","st
 Допустимые реакции: `LIKE`, `LOVE`, `LAUGH`, `WOW`.
 Участники диалога получают события `message.created`, `messages.read` и
 `reaction.changed`. После переподключения клиент запрашивает актуальные данные.
+В gRPC сервис `ReadReceiptService.MarkRead` принимает `message_ids` для точечных
+отметок или `up_to_message_id` для диапазона. Событие `messages.read` содержит
+поле выбранного режима.
 
 ## HTTP-коды ошибок
 
@@ -211,5 +215,5 @@ Presence Manager и Event Hub находятся в памяти одного п
 для текущего модульного монолита и локального запуска. Для нескольких экземпляров
 сервера потребуются общий presence registry и pub/sub, например Redis или NATS.
 
-HTTP facade обслуживает браузерный клиент и консоль. Контракты gRPC находятся
+HTTP API обслуживает консоль и прямые HTTP-вызовы. Контракты gRPC находятся
 в `proto/chat/v1`. Схема базы изменяется SQL-миграциями из `migrations`.

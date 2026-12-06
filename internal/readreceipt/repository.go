@@ -2,10 +2,7 @@ package readreceipt
 
 import (
 	"context"
-<<<<<<< HEAD
-=======
 	"encoding/json"
->>>>>>> origin/feature/message-and-event
 	"time"
 
 	"github.com/francesandprincesss/new-telegram/internal/apperror"
@@ -54,8 +51,6 @@ func (r *GORMRepository) MarkThrough(
 	}
 	return result, nil
 }
-<<<<<<< HEAD
-=======
 
 func (r *GORMRepository) MarkMessages(
 	ctx context.Context,
@@ -106,4 +101,3 @@ func (r *GORMRepository) MarkMessages(
 	}
 	return result.MarkResult, nil
 }
->>>>>>> origin/feature/message-and-event
